@@ -213,6 +213,13 @@ class FDSModelService:
             RiskLevel.CRITICAL: "FREEZE",
         }[risk_level]
 
+    @staticmethod
+    def _is_overdraft(telegram: TransactionTelegram) -> bool:
+        """출금성 거래(CASH_IN 제외)에서 금액이 송금인 잔액보다 크면 True."""
+        body = telegram.body
+        return (body.transaction_type != TransactionType.CASH_IN
+                and body.amount > body.sender.current_balance)
+
     def _generate_reason(
         self, telegram: TransactionTelegram,
         score: float, risk_level: RiskLevel
@@ -234,9 +241,9 @@ class FDSModelService:
         elif drain >= 0.80:
             reasons.append(f"잔액 대비 고액 거래 (소진율 {drain*100:.1f}%)")
 
-        # 잔액 초과
-        if amount > bal:
-            reasons.append(f"잔액 초과 거래 (잔액 ₩{bal:,.0f} < 거래액 ₩{amount:,.0f})")
+        # 잔액 초과 (입금 제외) → 규칙 차단
+        if self._is_overdraft(telegram):
+            reasons.append(f"잔액 초과 거래 (잔액 ₩{bal:,.0f} < 거래액 ₩{amount:,.0f}) → 규칙 차단")
 
         # 거래 유형
         if body.transaction_type in [
@@ -280,6 +287,9 @@ class FDSModelService:
             risk_score = self._predict_rule_based(telegram)
 
         risk_level = self._score_to_risk_level(risk_score)
+        # 규칙: 잔액 초과 출금은 점수와 무관하게 차단 (v3 모델은 PaySim 특성상 이를 정상으로 배움)
+        if self._is_overdraft(telegram) and risk_level in (RiskLevel.SAFE, RiskLevel.LOW, RiskLevel.MEDIUM):
+            risk_level = RiskLevel.HIGH
         action     = self._determine_action(risk_level)
         reason     = self._generate_reason(telegram, risk_score, risk_level)
         proc_ms    = (time.time() - start) * 1000

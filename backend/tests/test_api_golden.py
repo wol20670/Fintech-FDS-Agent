@@ -54,8 +54,10 @@ def test_api_score_equals_train_path(client, i):
     r = client.post("/api/v1/fds/evaluate", json=tg)
     assert r.status_code == 200, r.text
     res = r.json()["fds_result"]
-    assert res["risk_score"] == round(float(expected), 6)
-    assert (res["action"] in ("BLOCK", "FREEZE")) == (expected >= threshold)
+    assert res["risk_score"] == round(float(expected), 6)  # 규칙은 점수를 바꾸지 않는다
+    row = GOLDEN[i][1]
+    overdraft = row["type"] != "CASH_IN" and row["amount"] > row["oldbalanceOrg"]
+    assert (res["action"] in ("BLOCK", "FREEZE")) == (expected >= threshold or overdraft)
 
 
 def test_tampered_model_is_rejected(tmp_path, monkeypatch):

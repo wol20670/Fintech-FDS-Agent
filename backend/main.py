@@ -16,13 +16,13 @@ API 문서 확인:
   1. SQLite DB 테이블 생성 (IF NOT EXISTS)
   2. 더미 데이터 삽입 (최초 1회)
   3. backend/models/ 에 .pkl 파일 존재 확인
-     → 없으면 Google Drive(정적 스토리지)에서 자동 다운로드
+     → 없으면 GitHub Release에서 자동 다운로드 → manifest SHA-256 검증
      → 있으면 캐시 히트 → 즉시 로드 (멱등성 보장)
   4. FDS ML 모델 글로벌 객체 바인딩
 
 [MLOps 아키텍처 메모]
   Git 저장소  → 코드만 관리 (.pkl 은 .gitignore)
-  정적 스토리지(Google Drive / 현업: S3, GCS) → 모델 바이너리 관리
+  정적 스토리지(GitHub Release / 현업: S3, GCS) → 모델 바이너리 관리
   서버 Startup → 스토리지에서 Pull → 로컬 캐싱 → 서빙
   이 패턴이 SageMaker / Vertex AI 모델 서빙의 핵심 메커니즘과 동일함.
 ═══════════════════════════════════════════════════════════════
@@ -40,7 +40,7 @@ from app.services.model_service_v2 import fds_service
 from app.routers import fds, accounts
 
 # ── model_loader: 동적 모델 다운로드 + 로드 파이프라인 ──
-# 이 모듈만 교체하면 Google Drive → S3/GCS 전환 가능
+# 이 모듈만 교체하면 GitHub Release → S3/GCS 전환 가능
 from model_loader import initialize_model_pipeline
 
 # ── 로깅 설정 ──
@@ -66,7 +66,7 @@ async def lifespan(app: FastAPI):
       2. 더미 데이터 삽입 (최초 1회)
       3. 모델 파이프라인 초기화
          a. backend/models/ 에 .pkl 파일 있는지 체크
-         b. 없으면 Google Drive에서 gdown으로 자동 Pull
+         b. 없으면 GitHub Release에서 자동 Pull, manifest.json과 SHA-256 대조
          c. joblib.load() → fds_service 글로벌 객체에 바인딩
          d. 실패 시 Rule-Based 폴백 (Graceful Degradation)
     """
@@ -87,7 +87,7 @@ async def lifespan(app: FastAPI):
     logger.info("       (모델 파일 없으면 정적 스토리지에서 자동 다운로드)")
 
     # initialize_model_pipeline:
-    #   ① 파일 체크 → ② 없으면 Google Drive Pull → ③ joblib.load()
+    #   ① 파일 체크 → ② 없으면 Release Pull → ③ SHA-256 검증 → ④ joblib.load()
     #   현업 전환 시 이 함수 내부의 URL만 S3 presigned URL로 교체하면 됨
     mode = await initialize_model_pipeline(fds_service)
 
@@ -117,7 +117,7 @@ app = FastAPI(
 위험 점수에 따라 **자율 대응**(승인/추가인증/차단/동결)하는 AI 에이전트입니다.
 
 ### MLOps 아키텍처
-- 모델 바이너리(.pkl)는 Git 저장소에서 분리하여 정적 스토리지(Google Drive)에서 관리
+- 모델 바이너리(.pkl)는 Git 저장소에서 분리하여 정적 스토리지(GitHub Release)에서 관리, 로드 전 SHA-256 검증
 - 서버 기동 시 자동 다운로드 → 로컬 캐싱 → ML 모드 활성화
 - 다운로드 실패 시 Rule-Based 폴백으로 서비스 무중단 보장
 
@@ -130,7 +130,7 @@ app = FastAPI(
 ### 기술 스택
 - **ML Model**: XGBoost + LightGBM Stacking Ensemble
 - **데이터**: PaySim 합성 금융 거래 데이터 (630만건)
-- **성능**: Recall 99.76% | ROC-AUC 0.9996
+- **성능** (v3, 시간 분할 test): Recall 99.53% | PR-AUC 0.9998 | ROC-AUC 1.0000
     """,
     lifespan=lifespan,
     docs_url="/docs",

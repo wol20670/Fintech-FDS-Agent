@@ -217,7 +217,7 @@ async def health_check():
     return HealthResponse(
         status="RUNNING",
         model_mode="ML Stacking Ensemble" if fds_service.is_ml_mode else "Rule-Based",
-        model_version="FDS_Robust_Model_v1" if fds_service.is_ml_mode else "Rule_Based_v1",
+        model_version=fds_service.model_version,
         db_status=db_status,
     )
 

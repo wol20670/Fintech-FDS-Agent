@@ -1,0 +1,26 @@
+{
+  "model_version": "FDS_v3_time_split",
+  "created_utc": "2026-12-14T07:25:41+00:00",
+  "files": {
+    "base_models.pkl": "312216bc33524f0349d173d111f915f6c26a933e3c696b2d995a87ae5fdd4d63",
+    "meta_model.pkl": "5895d2b64490dd1bc8fb9bbd6e7f86d15c7b30c02b3acffccc56de0f447450af"
+  },
+  "feature_cols": [
+    "type_enc",
+    "amount",
+    "oldbalanceOrg",
+    "oldbalanceDest",
+    "hour",
+    "balance_drain_ratio",
+    "orig_after_expected",
+    "is_large_tx"
+  ],
+  "block_threshold": 0.8280512360342159,
+  "threshold_rule": "val에서 Recall >= 0.99인 임계값 중 Precision 최대 (동률이면 Recall이 더 높은 쪽)",
+  "train_config": {
+    "split": "time",
+    "features": "v3",
+    "seed": 42
+  },
+  "data_sha256": "16910f90577b0d981bf8ff289714510bb89bc71bff7d3f220f024e287e4eea6b"
+}

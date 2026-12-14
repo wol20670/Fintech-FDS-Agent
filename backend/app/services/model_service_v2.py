@@ -1,17 +1,11 @@
 """
 ═══════════════════════════════════════════════════════════════
-FDS 모델 추론 서비스 v2 (강화 피처 버전)
+FDS 모델 추론 서비스
 ═══════════════════════════════════════════════════════════════
-better_agent_v2.ipynb 로 재학습된 모델에 대응.
-
-v1 → v2 변경사항:
-  피처 4개 추가:
-    balance_drain_ratio : 잔액 소진율 (0~1) ← 핵심
-    orig_zero_after     : 거래 후 잔액 0 플래그
-    is_large_tx         : 고액 TRANSFER/CASH_OUT 플래그
-    dest_no_increase    : 수취인 잔액 미증가 (자금세탁)
-
-  총 피처: 12개 → 16개
+ml/train.py 로 학습된 모델(v3)에 대응.
+피처는 app/services/features.py 에서 학습과 같은 함수로 계산한다
+(심사 시점에 알 수 있는 8개 피처). 차단 임계값·모델 버전은
+backend/models/manifest.json 에서 받는다 (model_loader가 검증 후 전달).
 ═══════════════════════════════════════════════════════════════
 """
 
@@ -23,7 +17,9 @@ from pathlib import Path
 from typing import Optional
 
 import numpy as np
+import pandas as pd
 
+from app.services.features import FEATURE_COLS, build_features, telegram_to_raw
 from app.schemas.telegram import (
     TransactionTelegram, FDSResult, TransactionResponse,
     RiskLevel, TransactionType, mask_account_id
@@ -41,49 +37,29 @@ class FDSModelService:
     _meta_model  = None
     _model_loaded: bool = False
     _explainer   = None
-
-    # PaySim LabelEncoder 결과 (학습 시와 동일해야 함)
-    # CASH_IN=0, CASH_OUT=1, DEBIT=2, PAYMENT=3, TRANSFER=4
-    TX_TYPE_ENCODING = {
-        "CASH_IN": 0, "CASH_OUT": 1, "DEBIT": 2,
-        "PAYMENT": 3, "TRANSFER": 4,
-    }
+    # 이 점수 이상이면 HIGH(BLOCK) 이상. ML 모드에서는 manifest의 block_threshold(val에서 고른 값)
+    _block_threshold: float = 0.6
+    _model_version: str = "Rule_Based_v2"
 
     FEATURE_NAMES_KO = {
-    "step":                 "거래 시간대",
-    "amount":               "거래 금액",
-    "oldbalanceOrg":        "송금인 거래전 잔액",
-    "newbalanceOrig":       "송금인 거래후 잔액",
-    "oldbalanceDest":       "수취인 거래전 잔액",
-    "newbalanceDest":       "수취인 거래후 잔액",
-    "isFlaggedFraud":       "고액 이체 플래그",
-    "orig_is_customer":     "송금인 개인 여부",
-    "dest_is_merchant":     "수취인 가맹점 여부",
-    "balance_diff_orig":    "송금인 잔액 불일치",
-    "balance_diff_dest":    "수취인 잔액 불일치",
-    "type_enc":             "거래 유형",
-    "balance_drain_ratio":  "잔액 소진율",
-    "orig_zero_after":      "거래후 잔액 0",
-    "is_large_tx":          "고액 거래 여부",
-    "dest_no_increase":     "수취인 잔액 미증가",
+        "type_enc":            "거래 유형",
+        "amount":              "거래 금액",
+        "oldbalanceOrg":       "송금인 거래전 잔액",
+        "oldbalanceDest":      "수취인 거래전 잔액",
+        "hour":                "거래 시각",
+        "balance_drain_ratio": "잔액 소진율",
+        "orig_after_expected": "거래 후 예상 잔액",
+        "is_large_tx":         "고액 거래 여부",
     }
 
-    FEATURE_COLS = [
-        "step", "amount", "oldbalanceOrg", "newbalanceOrig",
-        "oldbalanceDest", "newbalanceDest", "isFlaggedFraud",
-        "orig_is_customer", "dest_is_merchant",
-        "balance_diff_orig", "balance_diff_dest", "type_enc",
-        "balance_drain_ratio", "orig_zero_after", "is_large_tx", "dest_no_increase",
-    ]
-
-    def _compute_shap(self, features: np.ndarray) -> dict:
+    def _compute_shap(self, features: pd.DataFrame) -> dict:
         """SHAP 피처 기여도 계산. 상위 6개만 반환."""
         if self._explainer is None:
             return {}
         try:
             shap_vals = self._explainer.shap_values(features)[0]  # 1건
             pairs = sorted(
-                zip(self.FEATURE_COLS, shap_vals.tolist()),
+                zip(FEATURE_COLS, shap_vals.tolist()),
                 key=lambda x: abs(x[1]),
                 reverse=True
             )[:6]
@@ -100,10 +76,8 @@ class FDSModelService:
             cls._instance = super().__new__(cls)
         return cls._instance
 
-    def load_models(self, model_dir: str = None):
-        if model_dir is None:
-            model_dir = str(Path(__file__).resolve().parent.parent.parent / "models")
-
+    def load_models(self, model_dir: str, manifest: dict):
+        """model_loader가 manifest와 SHA-256을 확인한 뒤에만 부른다."""
         base_path = Path(model_dir) / "base_models.pkl"
         meta_path = Path(model_dir) / "meta_model.pkl"
 
@@ -112,8 +86,13 @@ class FDSModelService:
             if base_path.exists() and meta_path.exists():
                 self._base_models = joblib.load(base_path)
                 self._meta_model  = joblib.load(meta_path)
+                self._block_threshold = float(manifest["block_threshold"])
+                self._model_version = manifest["model_version"]
                 self._model_loaded = True
-                logger.info(f"[MODEL] ML 모델 로드 완료 (v2 강화 피처): {model_dir}")
+                logger.info(
+                    f"[MODEL] ML 모델 로드 완료 ({self._model_version}, "
+                    f"차단 임계값 {self._block_threshold:.6f}): {model_dir}"
+                )
 
                 # SHAP explainer 초기화
                 try:
@@ -135,92 +114,15 @@ class FDSModelService:
     def is_ml_mode(self) -> bool:
         return self._model_loaded
 
-    # ════════════════════════════════════════
-    # 피처 변환 (v2: 16개 피처)
-    # ════════════════════════════════════════
-
-    def _telegram_to_features(self, telegram: TransactionTelegram) -> np.ndarray:
-        """
-        전문 → 피처 벡터 변환.
-
-        better_agent_v2.ipynb 의 컬럼 순서와 정확히 일치:
-        [step, amount, oldbalanceOrg, newbalanceOrig,
-         oldbalanceDest, newbalanceDest, isFlaggedFraud,
-         orig_is_customer, dest_is_merchant,
-         balance_diff_orig, balance_diff_dest, type_enc,
-         balance_drain_ratio, orig_zero_after,        ← v2 신규
-         is_large_tx, dest_no_increase]               ← v2 신규
-        """
-        body   = telegram.body
-        sender = body.sender
-        recv   = body.receiver
-        amount = body.amount
-        eps    = 1e-9
-
-        # ── 기존 피처 ──
-        step             = 1
-        old_bal_orig     = sender.current_balance
-        new_bal_orig     = max(old_bal_orig - amount, 0)
-        old_bal_dest     = recv.current_balance
-        new_bal_dest     = old_bal_dest + amount
-
-        is_flagged       = 1 if (
-            body.transaction_type == TransactionType.TRANSFER
-            and amount >= 200_000
-        ) else 0
-
-        orig_is_customer = 1 if sender.account_type == "C" else 0
-        dest_is_merchant = 1 if recv.account_type   == "M" else 0
-
-        balance_diff_orig = old_bal_orig - new_bal_orig - amount
-        balance_diff_dest = new_bal_dest - old_bal_dest - amount
-
-        type_enc = self.TX_TYPE_ENCODING.get(
-            body.transaction_type.value, 4
-        )
-
-        # ── 신규 피처 (v2) ──
-        # 1. 잔액 소진율: 핵심 피처 (93% 이체 = 고위험)
-        balance_drain_ratio = min(amount / (old_bal_orig + eps), 1.0)
-
-        # 2. 거래 후 잔액 0 플래그
-        orig_zero_after = 1 if new_bal_orig == 0 else 0
-
-        # 3. 고액 TRANSFER/CASH_OUT 플래그
-        is_large_tx = 1 if (
-            amount >= 1_000_000
-            and type_enc in [1, 4]  # CASH_OUT=1, TRANSFER=4
-        ) else 0
-
-        # 4. 수취인 잔액 미증가 (자금세탁 계좌 패턴)
-        dest_no_increase = 1 if (
-            old_bal_dest == 0 and recv.account_type == "C"
-        ) else 0
-
-        return np.array([[
-            step,                 # 0
-            amount,               # 1
-            old_bal_orig,         # 2: oldbalanceOrg
-            new_bal_orig,         # 3: newbalanceOrig
-            old_bal_dest,         # 4: oldbalanceDest
-            new_bal_dest,         # 5: newbalanceDest
-            is_flagged,           # 6: isFlaggedFraud
-            orig_is_customer,     # 7
-            dest_is_merchant,     # 8
-            balance_diff_orig,    # 9
-            balance_diff_dest,    # 10
-            type_enc,             # 11
-            balance_drain_ratio,  # 12 ← 신규
-            orig_zero_after,      # 13 ← 신규
-            is_large_tx,          # 14 ← 신규
-            dest_no_increase,     # 15 ← 신규
-        ]], dtype=np.float32)
+    @property
+    def model_version(self) -> str:
+        return self._model_version
 
     # ════════════════════════════════════════
     # ML 추론
     # ════════════════════════════════════════
 
-    def _predict_ml(self, features: np.ndarray) -> float:
+    def _predict_ml(self, features: pd.DataFrame) -> float:
         xgb_m, lgbm_m = self._base_models
         p1 = xgb_m.predict_proba(features)[:, 1]
         p2 = lgbm_m.predict_proba(features)[:, 1]
@@ -292,13 +194,14 @@ class FDSModelService:
     # 등급 / 대응 / XAI
     # ════════════════════════════════════════
 
-    @staticmethod
-    def _score_to_risk_level(score: float) -> RiskLevel:
-        if score < 0.1:   return RiskLevel.SAFE
-        elif score < 0.3: return RiskLevel.LOW
-        elif score < 0.6: return RiskLevel.MEDIUM
-        elif score < 0.85:return RiskLevel.HIGH
-        else:             return RiskLevel.CRITICAL
+    def _score_to_risk_level(self, score: float) -> RiskLevel:
+        # 차단(HIGH 이상) 경계 = _block_threshold. 임계값이 0.85를 넘으면 CRITICAL 경계도 같이 올린다.
+        block = self._block_threshold
+        if score < 0.1:                return RiskLevel.SAFE
+        elif score < 0.3:              return RiskLevel.LOW
+        elif score < block:            return RiskLevel.MEDIUM
+        elif score < max(0.85, block): return RiskLevel.HIGH
+        else:                          return RiskLevel.CRITICAL
 
     @staticmethod
     def _determine_action(risk_level: RiskLevel) -> str:
@@ -370,7 +273,7 @@ class FDSModelService:
 
         shap_data = {}
         if self._model_loaded:
-            features   = self._telegram_to_features(telegram)
+            features   = build_features(telegram_to_raw(telegram))  # 학습과 같은 함수
             risk_score = self._predict_ml(features)
             shap_data  = self._compute_shap(features)
         else:
@@ -388,7 +291,7 @@ class FDSModelService:
                 risk_level=risk_level,
                 action=action,
                 reason=reason,
-                model_version="FDS_v2_enhanced" if self._model_loaded else "Rule_Based_v2",
+                model_version=self._model_version,
                 processing_time_ms=round(proc_ms, 2),
                 shap_values=shap_data,
             ),

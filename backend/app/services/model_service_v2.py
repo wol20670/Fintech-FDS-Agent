@@ -224,7 +224,7 @@ class FDSModelService:
         amount  = body.amount
         eps     = 1e-9
 
-        engine = "ML Stacking Ensemble v2" if self._model_loaded else "Rule-Based Engine v2"
+        engine = f"ML Stacking Ensemble {self._model_version}" if self._model_loaded else "Rule-Based Engine v2"
         reasons.append(f"[{engine}] 리스크 점수: {score:.4f}")
 
         # 잔액 소진율 (v2 핵심 설명)

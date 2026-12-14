@@ -1,0 +1,44 @@
+{
+ "bind_mount (backend·SQLite가 Windows 폴더 마운트)": {
+  "mode": "ML Stacking Ensemble",
+  "model_version": "FDS_v3_time_split",
+  "requests": 1000,
+  "warmup_excluded": 50,
+  "measured": 950,
+  "client": "same container, sequential, urllib",
+  "server": "uvicorn 1 worker, CPU",
+  "end_to_end_ms": {
+   "p50": 200.75,
+   "p95": 266.87,
+   "p99": 297.18,
+   "max": 370.31
+  },
+  "server_processing_ms": {
+   "p50": 18.73,
+   "p95": 25.63,
+   "p99": 28.57,
+   "max": 39.57
+  }
+ },
+ "container_disk (backend·SQLite를 컨테이너 내부로 복사)": {
+  "mode": "ML Stacking Ensemble",
+  "model_version": "FDS_v3_time_split",
+  "requests": 1000,
+  "warmup_excluded": 50,
+  "measured": 950,
+  "client": "same container, sequential, urllib",
+  "server": "uvicorn 1 worker, CPU",
+  "end_to_end_ms": {
+   "p50": 9.31,
+   "p95": 14.21,
+   "p99": 17.05,
+   "max": 21.87
+  },
+  "server_processing_ms": {
+   "p50": 6.06,
+   "p95": 9.78,
+   "p99": 12.14,
+   "max": 15.97
+  }
+ }
+}

@@ -125,7 +125,7 @@ Fintech-FDS-Agent/
 │   ├── data/                  ← SQLite DB 자동 생성
 │   ├── tests/                 ← 피처·API 골든 테스트
 │   └── app/
-│       ├── config.py          ← 임계값 등 설정
+│       ├── config.py          ← 앱 이름·버전, CORS 설정
 │       ├── models/database.py ← DB 스키마 및 더미 데이터
 │       ├── schemas/telegram.py← 거래 전문 스키마 (Request/Response)
 │       ├── services/features.py      ← 학습·서빙 공용 피처 계산

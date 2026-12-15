@@ -11,26 +11,18 @@
 """
 
 from pydantic_settings import BaseSettings
-from pathlib import Path
 
 
 class Settings(BaseSettings):
-    """서버 설정."""
+    """서버 설정.
+
+    위험 등급 경계는 여기가 아니다: model_service_v2._score_to_risk_level 에 있고,
+    차단 경계(HIGH 시작점)는 backend/models/manifest.json 의 block_threshold 에서 온다.
+    """
 
     # ── 서버 기본 설정 ──
     APP_NAME: str = "Fintech FDS Agent API"
     APP_VERSION: str = "1.0.0"
-    DEBUG: bool = True
-
-    # ── 모델 경로 ──
-    MODEL_DIR: str = str(Path(__file__).resolve().parent.parent / "models")
-
-    # ── FDS 정책 임계값 ──
-    # 이 값들을 조정하여 모델 재배포 없이 FDS 민감도를 변경할 수 있음
-    RISK_THRESHOLD_LOW: float = 0.1
-    RISK_THRESHOLD_MEDIUM: float = 0.3
-    RISK_THRESHOLD_HIGH: float = 0.6
-    RISK_THRESHOLD_CRITICAL: float = 0.85
 
     # ── CORS 설정 (Streamlit 대시보드 연동용) ──
     CORS_ORIGINS: list[str] = [

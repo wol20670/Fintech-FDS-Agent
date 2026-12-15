@@ -6,7 +6,7 @@ FDS API 테스트용 샘플 요청 스크립트
 거래 전문을 보내고 FDS 심사 결과를 확인할 수 있습니다.
 
 실행 방법:
-  $ python tests/test_request.py
+  $ python scripts/send_sample_requests.py   (backend/ 에서, requests 패키지 필요)
 
 ※ 서버가 http://localhost:8000 에서 실행 중이어야 합니다.
 ═══════════════════════════════════════════════════════════════

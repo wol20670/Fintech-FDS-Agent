@@ -143,6 +143,7 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 18px 4px }
 @media (max-width: 1100px) {
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .v-title { font-size: 20px } .v-score { font-size: 28px }
+  .foot { column-gap: 14px } .foot i { display: none }  /* 좁은 카드에서 줄바꿈 때 구분점이 줄 끝에 남지 않게 */
 }
 @media (max-width: 640px) {
   .stMainBlockContainer { padding: 3.4rem 16px 2rem }  /* 사이드바 열기 버튼(높이 44px까지) 아래에서 시작 */

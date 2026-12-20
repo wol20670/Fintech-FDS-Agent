@@ -235,18 +235,20 @@ async def get_fds_logs(
     risk_level: str = Query(None, description="위험 등급 필터 (SAFE/LOW/MEDIUM/HIGH/CRITICAL)"),
     limit: int = Query(50, ge=1, le=500, description="조회 건수 (최대 500)"),
 ):
-    """FDS 심사 이력 조회."""
+    """FDS 심사 이력 조회. 감사 로그 원본 필드에 원장의 거래 유형·금액·거래 전 잔액을 덧붙인다(화면 표시용, 원장이 없으면 null)."""
+    select = """SELECT f.*, t.tx_type, t.amount, t.sender_bal_before
+                FROM fds_logs f LEFT JOIN transactions t ON t.telegram_no = f.telegram_no"""
     with get_db_connection() as conn:
         if risk_level:
             rows = conn.execute(
-                """SELECT * FROM fds_logs
-                   WHERE risk_level = ?
-                   ORDER BY created_at DESC LIMIT ?""",
+                f"""{select}
+                   WHERE f.risk_level = ?
+                   ORDER BY f.created_at DESC LIMIT ?""",
                 (risk_level, limit)
             ).fetchall()
         else:
             rows = conn.execute(
-                "SELECT * FROM fds_logs ORDER BY created_at DESC LIMIT ?",
+                f"{select} ORDER BY f.created_at DESC LIMIT ?",
                 (limit,)
             ).fetchall()
 

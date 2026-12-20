@@ -7,7 +7,7 @@
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
-from utils import fetch_fds_stats, RISK_COLOR, LEVEL_KO, card_title, empty_state
+from utils import fetch_fds_stats, RISK_COLOR, LEVEL_KO, ENGINE_MS_HELP, card_title, empty_state
 from utils.ui import icon
 
 _CHART = {"displayModeBar": False}
@@ -40,8 +40,8 @@ def render():
             st.html(empty_state("아직 심사한 거래가 없습니다", "거래 심사를 실행하면 이 세션의 분포와 점수가 표시됩니다."))
 
 
-def _kpi(icon_name: str, label: str, value: str) -> str:
-    return (f'<div class="kpi"><span class="kpi-icon">{icon(icon_name)}</span>'
+def _kpi(icon_name: str, label: str, value: str, help_text: str = "") -> str:
+    return (f'<div class="kpi" title="{help_text}"><span class="kpi-icon">{icon(icon_name)}</span>'
             f'<div><small>{label}</small><b>{value}</b></div></div>')
 
 
@@ -52,7 +52,7 @@ def _render_server_stats(stats: dict):
     approve = dist.get("SAFE", 0) + dist.get("LOW", 0)
     st.html('<div class="kpis">'
             + _kpi("layers", "총 심사", f"{total:,}건")
-            + _kpi("clock", "평균 처리 시간", f"{stats.get('avg_processing_ms', 0):.1f} ms")
+            + _kpi("clock", "평균 모델 심사 시간", f"{stats.get('avg_processing_ms', 0):.1f} ms", ENGINE_MS_HELP)
             + _kpi("shield_alert", "고위험 탐지 (HIGH 이상)", f"{high:,}건")
             + _kpi("check", "승인 권고 (SAFE·LOW)", f"{approve:,}건")
             + "</div>")
@@ -107,7 +107,7 @@ def _render_session_stats():
         st.plotly_chart(fig, config=_CHART, key="bar_session")
 
     with right, st.container(key="card_session_scores"):
-        st.html(card_title("심사 순서별 점수") + f'<div class="hint">세로축은 0~1 실제 점수 · 평균 응답 {df["응답(ms)"].mean():.0f} ms</div>')
+        st.html(card_title("심사 순서별 점수") + f'<div class="hint">세로축은 0~1 실제 점수 · 평균 API 왕복 {df["응답(ms)"].mean():.1f} ms</div>')
         scored = df.dropna(subset=["점수"])
         fig = go.Figure(go.Scatter(x=scored.index, y=scored["점수"], mode="markers",
                                    marker=dict(size=12, color=[RISK_COLOR.get(lv, "#94A3B8") for lv in scored["위험등급"]],

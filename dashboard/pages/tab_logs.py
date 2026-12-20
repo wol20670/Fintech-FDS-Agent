@@ -1,8 +1,9 @@
 """Display the last 50 session results separately from the server audit log."""
 import pandas as pd
 import streamlit as st
-from utils import (fetch_fds_logs, RISK_COLOR, ACTION_COLOR, ACTION_KO, TX_TYPE_KO,
+from utils import (fetch_fds_logs, RISK_COLOR, ACTION_COLOR, ACTION_KO, TX_TYPE_KO, ENGINE_MS_HELP, ROUND_TRIP_HELP,
                    card_title, empty_state, reason_items)
+from utils.ui import reason_ko
 
 _LEVELS = [*RISK_COLOR, "ERROR"]
 _ACTIONS = ["APPROVE", "HOLD", "ADDITIONAL_AUTH", "BLOCK", "FREEZE", "오류"]
@@ -26,12 +27,12 @@ def render():
                 "거래 유형": df["거래유형"].map(lambda t: TX_TYPE_KO.get(t, t)),
                 "금액": df["금액"], "위험 등급": df["위험등급"],
                 "권고 조치": df["조치"].map(lambda a: ACTION_KO.get(a, a)),
-                "점수": df["점수"], "응답": df["응답(ms)"],
+                "점수": df["점수"], "API 왕복": df["응답(ms)"],
             })
             st.dataframe(_style(view), hide_index=True, width="stretch", height=_height(len(view)),
                          column_config={"금액": _NUM("금액(원)", format="localized"),
                                         "점수": _NUM("점수", format="%.4f"),
-                                        "응답": _NUM("응답", format="%d ms")})
+                                        "API 왕복": _NUM("API 왕복", format="%.1f ms", help=ROUND_TRIP_HELP)})
             st.caption(f"최근 {len(session)}건 중 {len(view)}건 표시 · 세션당 최대 50건 · 열 제목을 누르면 정렬됩니다")
 
     logs = fetch_fds_logs(limit=100)
@@ -52,14 +53,20 @@ def render():
             "위험 등급": server["risk_level"],
             "점수": server["risk_score"],
             "권고 조치": server["action_taken"].map(lambda a: ACTION_KO.get(a, a)),
-            "처리": server["processing_ms"],
-            "심사 사유": server["reason"].map(lambda r: " · ".join(reason_items(r))),
+            "모델 심사": server["processing_ms"],
+            "심사 사유": server.apply(_reasons, axis=1),
         })
         st.dataframe(_style(view), hide_index=True, width="stretch", height=_height(len(view), 330),
                      column_config={"점수": _NUM("점수", format="%.4f"),
-                                    "처리": _NUM("처리", format="%.1f ms"),
+                                    "모델 심사": _NUM("모델 심사", format="%.1f ms", help=ENGINE_MS_HELP),
                                     "심사 사유": st.column_config.TextColumn("심사 사유", width="large")})
         st.caption(f"서버 최근 {len(logs)}건 중 {len(view)}건 표시 · 위 필터가 함께 적용됩니다")
+
+
+def _reasons(row) -> str:
+    """서버 사유 원문을 화면 문구로. 거래 유형·금액·잔액은 원장에서 덧붙인 값(없으면 None)."""
+    ctx = (row.get("tx_type"), row.get("amount"), row.get("sender_bal_before"))
+    return " · ".join(reason_ko(item, *ctx) for item in reason_items(row["reason"]))
 
 
 def _filter(frame, levels, actions, level_key, action_key):

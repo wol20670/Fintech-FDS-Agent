@@ -133,3 +133,7 @@ ACTION_COLOR = {
 }
 
 AMOUNT_MIN, AMOUNT_MAX, AMOUNT_STEP = 1_000, 100_000_000, 10_000
+
+# 시간 표시 — 측정 구간이 다르다(포트폴리오의 컨테이너 내부 벤치마크와도 다른 조건)
+ENGINE_MS_HELP = "서버 응답의 processing_time_ms: 피처 계산·모델(폴백 시 규칙) 추론·SHAP·등급 판단 구간. 계좌 조회·DB 기록·HTTP 제외"
+ROUND_TRIP_HELP = "대시보드에서 요청을 보내 응답을 받기까지 걸린 시간. 네트워크와 서버의 DB 기록 포함"

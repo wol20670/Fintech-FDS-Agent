@@ -28,12 +28,12 @@ def call_evaluate(payload: dict) -> tuple[dict | None, int, str | None]:
     t0 = time.time()
     try:
         resp = requests.post(f"{API_BASE}/fds/evaluate", json=payload, timeout=5)
-        ms   = round((time.time() - t0) * 1000)
+        ms   = round((time.time() - t0) * 1000, 1)
         if resp.status_code == 200:
             return resp.json(), ms, None
         return None, ms, f"HTTP {resp.status_code}: {resp.text}"
     except Exception as e:
-        return None, round((time.time() - t0) * 1000), str(e)
+        return None, round((time.time() - t0) * 1000, 1), str(e)
 
 
 def fetch_fds_logs(risk_level: str = None, limit: int = 100) -> list[dict] | None:

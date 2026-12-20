@@ -235,10 +235,11 @@ uvicorn 워커 1개(CPU), 클라이언트는 같은 컨테이너 안(네트워�
 | 구간 | p50 | p95 | p99 |
 |------|-----|-----|-----|
 | 전 구간 (HTTP 왕복) | **9.3 ms** | **14.2 ms** | **17.1 ms** |
-| 서버 처리 (추론 + SHAP) | 6.1 ms | 9.8 ms | 12.1 ms |
+| 모델 심사 (`processing_time_ms`: 피처·추론·SHAP·등급 판단) | 6.1 ms | 9.8 ms | 12.1 ms |
 
 > 같은 측정을 backend 폴더와 SQLite를 Windows 폴더 마운트에 둔 채로 하면 전 구간 p50 200.8 ms / p99 297.2 ms입니다.
 > 차이는 대부분 요청마다 하는 SQLite 쓰기가 Windows↔Docker 파일 공유를 거치며 생깁니다. 원자료: `ml/results/latency.json`.
+> 대시보드의 'API 왕복'은 Windows 호스트에서 Docker로 보낸 요청의 왕복 시간이라 이 표와 측정 조건이 다릅니다. '모델 심사'는 이 표의 같은 이름 행과 같은 값(`processing_time_ms`)입니다.
 
 ### 한계
 
@@ -260,6 +261,9 @@ docker run --rm --gpus all -v "<repo>:/work" -v "<Fraud.csv 폴더>:/data:ro" -w
 # 골든 테스트 (학습 경로 = API 경로)
 docker run --rm -v "<repo>:/work" -w /work/backend fds-ml \
     python -m pytest tests/test_features_golden.py tests/test_api_golden.py
+
+# 대시보드 표시 규칙 테스트 (금액 입력·사유 문구, 저장소 루트에서 · streamlit 필요)
+python -m pytest dashboard/tests -q
 ```
 
 상세 수치는 `ml/results/metrics.json`, 데이터·라이브러리 버전과 pkl SHA-256은 `ml/MODEL_CARD.md`에 있습니다.

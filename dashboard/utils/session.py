@@ -49,16 +49,25 @@ def _set_amount(value: int):
     st.session_state["amount_error"] = None
 
 
+# 쉼표 없는 숫자 또는 세 자리마다 쉼표를 찍은 숫자, 끝에 '원'(앞에 공백 하나까지) 허용
+_AMOUNT_RE = re.compile(r"([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?: ?원)?")
+_AMOUNT_DIGITS_MAX = len(str(AMOUNT_MAX))
+
+
 def parse_amount(text: str) -> tuple[int | None, str | None]:
-    """입력 문자열 → (금액, 오류). 쉼표·공백·끝의 '원'만 허용하고, 그 밖의 값은 고치지 않고 오류로 돌려준다."""
-    text = re.sub(r"[,\s]", "", text).removesuffix("원")
+    """입력 문자열 → (금액, 오류). 형식을 먼저 확인한 뒤 쉼표를 지우고 정수로 바꾼다. 잘못된 값은 고치지 않고 오류로 돌려준다."""
+    text = text.strip()
     if not text:
-        return None, "금액을 입력하세요."
-    if not re.fullmatch(r"[0-9]+", text):
-        return None, "금액은 숫자로만 입력하세요. 음수·소수점·문자는 쓸 수 없습니다."
-    if not AMOUNT_MIN <= int(text) <= AMOUNT_MAX:
+        return None, "거래 금액을 입력해 주세요."
+    m = _AMOUNT_RE.fullmatch(text)
+    if not m:
+        if "," in text and re.fullmatch(r"[0-9,]+(?: ?원)?", text):
+            return None, "쉼표는 천 단위로 구분해 주세요."
+        return None, "금액은 양의 정수로 입력해 주세요."
+    digits = m[1].replace(",", "")
+    if len(digits) > _AMOUNT_DIGITS_MAX or not AMOUNT_MIN <= int(digits) <= AMOUNT_MAX:  # 긴 숫자는 int 변환 전에 거른다
         return None, f"금액은 {AMOUNT_MIN:,}원부터 {AMOUNT_MAX:,}원까지 입력할 수 있습니다."
-    return int(text), None
+    return int(digits), None
 
 
 def on_amount_text():
@@ -72,7 +81,12 @@ def on_amount_text():
 
 
 def step_amount(delta: int):
-    _set_amount(st.session_state["inp_amount"] + delta)
+    """입력란의 값을 기준으로 1만 원 증감. 입력란 값이 잘못됐으면 이전 금액으로 되돌리지 않고 오류를 유지한다."""
+    value, error = parse_amount(st.session_state["amount_text"])
+    if error:
+        st.session_state["amount_error"] = error
+    else:
+        _set_amount(value + delta)
     clear_result()
 
 

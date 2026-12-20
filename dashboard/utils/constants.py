@@ -13,7 +13,7 @@ PaySim 학습 데이터에서 사기 거래는 아래 조건에서만 발생합�
 
 API_BASE = "http://localhost:8000/api/v1"
 
-# ── 더미 계좌 (DB seed 데이터와 동일하게 유지) ──
+# ── 더미 계좌 (시나리오의 거래 전 잔액은 서버 원장과 독립적) ──
 ACCOUNTS = {
     "C1000000001": {"name": "김*현", "grade": "NORMAL",  "balance": 1_500_000,  "type": "C"},
     "C1000000002": {"name": "이*수", "grade": "NORMAL",  "balance": 2_300_000,  "type": "C"},
@@ -35,7 +35,7 @@ ACCOUNTS = {
 # 가맹점(M) 수취 거래는 PaySim에서 사기가 없어 항상 낮은 위험도로 판정됨
 SCENARIOS = [
     {
-        "label": "🟢 정상 소액 이체",
+        "label": "소액 이체",
         "desc":  "김*현 → 대형마트A / 50,000원",
         "params": dict(
             sender="C1000000001", receiver="M2000000001",
@@ -44,7 +44,7 @@ SCENARIOS = [
         ),
     },
     {
-        "label": "🟡 잔액 대비 고액 이체",
+        "label": "잔액 대비 고액 이체",
         "desc":  "정*호 → 대형마트A / 275,000원 (잔액 86%)",
         "params": dict(
             sender="C1000000005", receiver="M2000000001",
@@ -53,7 +53,7 @@ SCENARIOS = [
         ),
     },
     {
-        "label": "🟠 신규기기 + 신규수취인 고액",
+        "label": "신규 기기에서 출금",
         "desc":  "한*석 → 이*수 / 8,000,000원 (개인→개인, 신규)",
         # 수취인을 개인 계좌(C)로 설정 → PaySim 사기 패턴과 일치
         "params": dict(
@@ -63,8 +63,8 @@ SCENARIOS = [
         ),
     },
     {
-        "label": "🔴 고위험 계좌 대량 이체",
-        "desc":  "임*우 → 오*철 / 14,000,000원 (잔액 전액)",
+        "label": "고위험 계좌 간 이체",
+        "desc":  "임*우 → 오*철 / 14,000,000원 (잔액의 93%)",
         # 수취인을 개인 계좌(C)로 설정 → 잔액 거의 전액 개인 이체 = 핵심 사기 패턴
         "params": dict(
             sender="C1000000010", receiver="C1000000011",
@@ -73,9 +73,9 @@ SCENARIOS = [
         ),
     },
     {
-        "label": "🚨 잔액 초과 거래",
+        "label": "잔액 초과 이체",
         "desc":  "박*진 → 김*현 / 2,000,000원 (잔액 870,000원)",
-        # 잔액 초과 + 개인→개인 = CRITICAL 패턴
+        # 잔액 초과 출금은 규칙으로 차단
         "params": dict(
             sender="C1000000003", receiver="C1000000001",
             tx_type="TRANSFER", amount=2_000_000,
@@ -85,23 +85,19 @@ SCENARIOS = [
 ]
 
 # ── 표시용 매핑 ──
-GRADE_EMOJI = {"NORMAL": "🟢", "CAUTION": "🟡", "HIGH": "🔴"}
 GRADE_KO    = {"NORMAL": "정상", "CAUTION": "주의", "HIGH": "고위험"}
 
 RISK_COLOR = {
-    "SAFE":     "#22c55e",
-    "LOW":      "#84cc16",
-    "MEDIUM":   "#f59e0b",
-    "HIGH":     "#f97316",
-    "CRITICAL": "#ef4444",
-}
-RISK_EMOJI = {
-    "SAFE": "✅", "LOW": "🟡", "MEDIUM": "🟠", "HIGH": "🔴", "CRITICAL": "🚨",
+    "SAFE":     "#069985",
+    "LOW":      "#4586db",
+    "MEDIUM":   "#ce881b",
+    "HIGH":     "#e04962",
+    "CRITICAL": "#b72246",
 }
 ACTION_KO = {
-    "APPROVE":         "✅ 승인",
-    "ADDITIONAL_AUTH": "⚠️ 추가인증 요청",
-    "HOLD":            "⚠️ 추가인증 요청",
-    "BLOCK":           "🚫 거래 차단",
-    "FREEZE":          "🔒 계좌 동결",
+    "APPROVE":         "승인",
+    "ADDITIONAL_AUTH": "추가 인증",
+    "HOLD":            "추가 인증",
+    "BLOCK":           "거래 차단",
+    "FREEZE":          "계좌 동결",
 }

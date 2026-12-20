@@ -1,0 +1,64 @@
+.stApp, .stApp p, .stApp button, .stApp input, .stApp h4, .stApp [data-baseweb] {
+  font-family: Inter, "Pretendard", "Noto Sans KR", system-ui, sans-serif;
+  letter-spacing: -.025em;
+}
+[data-testid="stHeader"] { background: transparent; height: 2.5rem }
+.stMainBlockContainer { max-width: 1260px; padding: 2.5rem 3.6% 3rem }
+[data-testid="stSidebar"] { border-right: 1px solid #e3e8f1 }
+[data-testid="stSidebarUserContent"] { padding-top: 0 }
+.stSidebar button[kind="secondary"] { justify-content: flex-start; padding: .6rem .9rem; border-color:#e5eaf3 }
+.stSidebar button[kind="secondary"]:hover { background:#edf3ff; color:#315fe8 }
+.stSidebar button[kind="secondary"] p { font-size: 14px; font-weight:500 }
+.stSidebar hr { margin:.65rem 0 }
+.stSidebar [data-testid="stVerticalBlock"] { gap: .7rem }
+.brand,.heading,.section,.summary,.decision { display:flex; align-items:center; gap:12px }
+.brand {margin-top:-21px;font:750 23px system-ui;letter-spacing:-1px;margin-bottom:20px}
+.brand i { background:#315fe8; width:34px; height:36px; clip-path:polygon(50% 0,96% 16%,92% 62%,76% 84%,50% 100%,24% 84%,8% 62%,4% 16%);display:grid;place-items:center}
+.brand i:after {content:"";width:21px;height:17px;background:white;clip-path:polygon(0 44%,26% 44%,44% 0,65% 67%,73% 44%,100% 44%,100% 57%,80% 57%,64% 100%,43% 34%,32% 57%,0 57%)}
+.online,.summary {font-size:14px;color:#56657f}
+.online:before {content:"";display:inline-block;background:#08ae85;box-shadow:0 0 0 4px #e2faf4;width:8px;height:8px;border-radius:50%;margin:0 10px 1px 4px}
+.heading {font-size:29px;font-weight:750;letter-spacing:-1.4px}
+.heading span {font-size:12px;letter-spacing:0;padding:5px 10px;color:#315fe8;background:#e5edff;border-radius:7px}
+.section,.summary,.decision {justify-content:space-between}
+.section {font-weight:700;font-size:15px;margin:3px 0}
+.section small {font-weight:500}
+.stTabs [role=tablist] {gap:30px;margin-bottom:10px}
+.stTabs [role=tab] p {font-size:16px;font-weight:600}
+.stTabs :is(.st-key-entry,.st-key-outcome) {background:white;border:1px solid #e3e9f2;border-radius:18px;padding:22px 25px;box-shadow:0 3px 12px #243b6a04}
+.stApp h4 {font-size:20px;letter-spacing:-.7px;padding:0 0 5px}
+.stApp label p {font-size:14px;color:#54637b;font-weight:500}
+.stMain button[kind=primary] {min-height:48px;font-weight:600}
+.stMain [data-testid=stMetric] {background:white;padding:18px;border-radius:14px}
+.decision strong {font-size:23px;letter-spacing:-1px}
+.decision b {font:700 12px system-ui;color:var(--tone);background:color-mix(in srgb,var(--tone) 10%,white);border-radius:6px;padding:5px 9px;vertical-align:4px;margin-left:9px}
+.sub,.score small {display:block;font-size:13px;font-weight:500;color:#64728b;letter-spacing:0;margin-top:5px}
+.score {text-align:right;font:bold 30px system-ui;letter-spacing:-1px}
+.meter {height:9px;background:#edf1f7;border-radius:4px;margin:17px 0 6px;overflow:hidden}
+.meter div {background:var(--tone);height:100%}
+.reasons {display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.reasons span {background:#f0f4fa;color:#425370;padding:5px 9px;font-size:13px;border-radius:6px}
+.factor {display:grid;grid-template-columns: 31% 1fr 61px;align-items:center;font-size:13px;min-height:32px;gap:8px}
+.factor span {color:#475975}
+.factor b {font:600 13px system-ui;text-align:right;font-variant-numeric:tabular-nums}
+.up {color:#df425e}
+.down {color:#2661ea}
+.track {position:relative;height:12px;background:#f4f6fb;border-radius:3px}
+.track:before {content:"";position:absolute;left:50%;height:32px;top:-10px;border-left:1px solid #bbc7d9}
+.track i {background:currentColor;position:absolute;height:100%;border-radius:3px}
+.up i {left:50%}
+.down i {right:50%}
+.waiting {text-align:center;color:#63728a;padding:100px 8px;line-height:1.9;font-size:14px}
+.waiting b {display:block;font-size:19px;color:#243552;margin-bottom:8px}
+@media(max-width:1100px) {
+ .stTabs :is(.st-key-entry,.st-key-outcome) {padding:16px}
+ .stMainBlockContainer {padding-top:3.5rem}
+ .decision,.section {flex-wrap:wrap}
+ .decision strong {font-size:19px}
+ .heading {font-size:24px}
+}
+.reasons .policy {background:#fff0f3;color:#b62849;font-weight:600}
+.st-key-entry [data-baseweb="select"] > div,.st-key-entry [data-baseweb="input"] {background:#f7f9fc;border-color:#e1e7f1}
+.st-key-entry [data-baseweb="select"] div,.st-key-entry input {font-size:15px}
+@media(min-width:769px) and (max-width:1100px) {
+ .stTabs [data-testid=stHorizontalBlock]:has(.st-key-entry) > [data-testid=stColumn] {width:100%;flex:1 1 100%}
+}

@@ -11,7 +11,7 @@ from utils import fetch_fds_stats, RISK_COLOR
 
 
 def render():
-    st.markdown("#### 📊 FDS 심사 통계")
+    st.markdown("#### 서버에 기록된 심사")
 
     server_stats = fetch_fds_stats()
 
@@ -37,9 +37,9 @@ def _render_server_stats(stats: dict):
 
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("총 심사 건수",  f"{total:,}")
-    c2.metric("평균 응답시간", f"{avg_ms:.1f}ms")
+    c2.metric("평균 처리 시간", f"{avg_ms:.1f}ms")
     c3.metric("고위험 탐지",   f"{blocked:,}")
-    c4.metric("정상 처리",     f"{safe:,}")
+    c4.metric("승인 권고",     f"{safe:,}")
 
     st.markdown("---")
     c_pie, c_bar = st.columns(2)
@@ -55,23 +55,27 @@ def _render_server_stats(stats: dict):
                 hole=0.4,
             )
             fig.update_layout(height=320, margin=dict(t=40, b=10))
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, width="stretch")
 
     with c_bar:
         hourly = stats.get("hourly_trend", [])
         if hourly:
-            df_h = pd.DataFrame(hourly)
+            df_h = pd.DataFrame(hourly).set_index("hour").reindex(
+                [f"{hour:02d}" for hour in range(24)], fill_value=0
+            ).reset_index()
             fig = px.bar(df_h, x="hour", y="count",
                          title="최근 24시간 심사 건수",
                          labels={"hour": "시간(시)", "count": "건수"},
                          color_discrete_sequence=["#3b82f6"])
             fig.update_layout(height=320, margin=dict(t=40, b=10))
-            st.plotly_chart(fig, use_container_width=True)
+            fig.update_xaxes(type="category", dtick=3)
+            st.plotly_chart(fig, width="stretch")
 
 
 def _render_session_stats():
-    st.markdown("#### 🧪 현재 세션 통계")
-    df = pd.DataFrame(st.session_state.sim_logs)
+    st.markdown("#### 현재 세션 통계")
+    df = pd.DataFrame(st.session_state.sim_logs[::-1])
+    df.index += 1
 
     c1, c2 = st.columns(2)
     with c1:
@@ -81,17 +85,18 @@ def _render_session_stats():
                      title="세션 위험 등급 분포",
                      color="위험등급", color_discrete_map=RISK_COLOR)
         fig.update_layout(height=300, margin=dict(t=40, b=10), showlegend=False)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
     with c2:
         fig = px.scatter(
             df, x=df.index, y="점수",
             color="위험등급", color_discrete_map=RISK_COLOR,
             title="심사 순서별 리스크 점수",
-            labels={"x": "순서", "점수": "리스크 점수(%)"},
+            labels={"x": "순서", "점수": "위험 점수"},
         )
+        fig.update_yaxes(range=[-0.03, 1.03])
         fig.update_layout(height=300, margin=dict(t=40, b=10))
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
     avg_resp = df["응답(ms)"].mean()
-    st.caption(f"세션 평균 응답시간: **{avg_resp:.1f}ms** | 총 {len(df)}건")
+    st.caption(f"세션 평균 응답 시간: **{avg_resp:.1f}ms** | 총 {len(df)}건")

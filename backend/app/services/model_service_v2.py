@@ -236,7 +236,9 @@ class FDSModelService:
 
         # 잔액 소진율 (v2 핵심 설명)
         drain = amount / (bal + eps)
-        if drain >= 0.95:
+        if drain > 1.0:
+            pass  # 잔액 초과는 아래 규칙 차단 사유가 설명한다(소진율 사유를 붙이지 않는다)
+        elif drain >= 0.95:
             reasons.append(f"잔액 거의 전액 이체 (소진율 {drain*100:.1f}%)")
         elif drain >= 0.80:
             reasons.append(f"잔액 대비 고액 거래 (소진율 {drain*100:.1f}%)")

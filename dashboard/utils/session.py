@@ -4,13 +4,13 @@
 
 import streamlit as st
 from datetime import datetime
+from uuid import uuid4
 from .constants import ACCOUNTS
 
 
 def init_session():
     defaults = {
         "sim_logs":    [],
-        "tx_counter":  9000,
         "last_result": None,
         "sel_sender":   "C1000000001",
         "sel_receiver": "M2000000001",
@@ -26,7 +26,12 @@ def init_session():
             st.session_state[k] = v
 
 
+def clear_result():
+    st.session_state.last_result = None
+
+
 def apply_scenario(params: dict):
+    clear_result()
     st.session_state["sel_sender"]   = params["sender"]
     st.session_state["sel_receiver"] = params["receiver"]
     st.session_state["sel_tx_type"]  = params["tx_type"]
@@ -39,8 +44,7 @@ def apply_scenario(params: dict):
 
 def build_payload(sender_id, receiver_id, tx_type,
                   amount, channel, new_device, new_receiver, cnt_1h) -> dict:
-    st.session_state.tx_counter += 1
-    tno      = f"2026{channel}{st.session_state.tx_counter:010d}"
+    tno = f"{datetime.now():%Y%m%d}{channel}{uuid4().hex[:18]}"
     sender   = ACCOUNTS[sender_id]
     receiver = ACCOUNTS[receiver_id]
     return {
@@ -88,7 +92,7 @@ def add_log(payload: dict, result: dict | None, ms: int):
             "금액":     body["amount"],
             "위험등급": r.get("risk_level", "?"),
             "조치":     r.get("action_taken", r.get("action", "?")),
-            "점수":     round(r.get("risk_score", 0) * 100, 1),
+            "점수":     r.get("risk_score", 0),
             "응답(ms)": ms,
         }
     else:
@@ -100,7 +104,7 @@ def add_log(payload: dict, result: dict | None, ms: int):
             "금액":     body["amount"],
             "위험등급": "ERROR",
             "조치":     "오류",
-            "점수":     0,
+            "점수":     None,
             "응답(ms)": ms,
         }
 

@@ -161,6 +161,20 @@ def init_db():
 # 더미 데이터 삽입 (PaySim 구조 기반)
 # ════════════════════════════════════════════
 
+def _seed_dashboard_merchants(conn):
+    """시나리오 수취 계좌를 보완한다. 기존 계좌와 잔액은 변경하지 않는다."""
+    for account, customer, name, balance in [
+        ("M2000000001", "MERCHANT_001", "대형마트A", 50_000_000),
+        ("M2000000002", "MERCHANT_002", "온라인쇼핑B", 30_000_000),
+    ]:
+        conn.execute("INSERT OR IGNORE INTO customers (customer_id, name) VALUES (?, ?)",
+                     (customer, name))
+        conn.execute(
+            "INSERT OR IGNORE INTO accounts (account_id, customer_id, account_type, balance) "
+            "VALUES (?, ?, 'M', ?)", (account, customer, balance)
+        )
+
+
 def seed_dummy_data():
     """
     테스트용 더미 데이터 삽입.
@@ -176,6 +190,7 @@ def seed_dummy_data():
     with get_db_connection() as conn:
         # 이미 데이터가 있으면 스킵 (멱등성)
         existing = conn.execute("SELECT COUNT(*) FROM customers").fetchone()[0]
+        _seed_dashboard_merchants(conn)
         if existing > 0:
             print(f"[DB] 기존 데이터 {existing}명 존재 → 더미 삽입 스킵")
             return

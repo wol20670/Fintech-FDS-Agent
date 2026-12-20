@@ -64,7 +64,7 @@ init_session()
 # -- 헤더 --
 st.markdown("""
 <div class="main-header">
-  <h1>🛡️ FDS Agent 실거래 시뮬레이션</h1>
+  <h1>🛡️ FDS Agent 거래 심사 시뮬레이션</h1>
   <p>더미 계좌를 이용한 이상 거래 탐지 시스템 · XGBoost + LightGBM Stacking Ensemble</p>
 </div>
 """, unsafe_allow_html=True)

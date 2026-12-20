@@ -53,11 +53,11 @@ router = APIRouter(prefix="/api/v1/fds", tags=["FDS - 이상거래탐지"])
     **처리 흐름:**
     1. 전문 수신 → 유효성 검증
     2. FDS 모델 추론 (ML 또는 Rule-Based)
-    3. 리스크 등급 및 자율 대응 결정
+    3. 리스크 등급 및 권고 조치 결정 (응답·감사 로그용 라벨, 계좌 상태는 바꾸지 않음)
     4. 거래 원장 및 FDS 로그 기록
     5. 결과 전문 반환
 
-    **응답 시간 목표:** < 100ms (실제 은행 FDS 기준)
+    **응답 시간 목표:** < 100ms
     """,
 )
 async def evaluate_transaction(telegram: TransactionTelegram):

@@ -12,7 +12,8 @@ model_loader.py  —  FDS 모델 로더
   4. 하나라도 실패하면 Rule-Based 폴백 (서비스는 계속 동작)
 
 joblib.load는 pickle이라 파일 안의 코드를 실행할 수 있다. 그래서 해시 대조를 로드보다 먼저 한다.
-운영 전환 시: RELEASE_BASE_URL만 S3/GCS 주소로 바꾸면 된다.
+다른 스토리지로 옮길 때: 공개 URL이나 presigned URL이면 RELEASE_BASE_URL만 바꾸면 된다.
+인증이 필요한 S3/GCS라면 _download_file(urlretrieve)을 SDK 호출로 바꿔야 한다.
 ═══════════════════════════════════════════════════════════════
 """
 

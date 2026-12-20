@@ -351,7 +351,7 @@ class FDSResult(BaseModel):
 
     action: str = Field(
         ...,
-        description="자율 대응 조치 (APPROVE/HOLD/BLOCK/FREEZE)"
+        description="위험 등급별 권고 조치 (APPROVE/HOLD/BLOCK/FREEZE) — 응답·감사 로그용 라벨"
     )
 
     reason: str = Field(

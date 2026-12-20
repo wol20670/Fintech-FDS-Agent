@@ -36,6 +36,7 @@ ACCOUNTS = {
 SCENARIOS = [
     {
         "label": "소액 이체",
+        "icon":  ":material/swap_horiz:",
         "desc":  "김*현 → 대형마트A / 50,000원",
         "params": dict(
             sender="C1000000001", receiver="M2000000001",
@@ -45,6 +46,7 @@ SCENARIOS = [
     },
     {
         "label": "잔액 대비 고액 이체",
+        "icon":  ":material/database:",
         "desc":  "정*호 → 대형마트A / 275,000원 (잔액 86%)",
         "params": dict(
             sender="C1000000005", receiver="M2000000001",
@@ -54,6 +56,7 @@ SCENARIOS = [
     },
     {
         "label": "신규 기기에서 출금",
+        "icon":  ":material/laptop_windows:",
         "desc":  "한*석 → 이*수 / 8,000,000원 (개인→개인, 신규)",
         # 수취인을 개인 계좌(C)로 설정 → PaySim 사기 패턴과 일치
         "params": dict(
@@ -64,6 +67,7 @@ SCENARIOS = [
     },
     {
         "label": "고위험 계좌 간 이체",
+        "icon":  ":material/share:",
         "desc":  "임*우 → 오*철 / 14,000,000원 (잔액의 93%)",
         # 수취인을 개인 계좌(C)로 설정 → 잔액 거의 전액 개인 이체 = 핵심 사기 패턴
         "params": dict(
@@ -74,6 +78,7 @@ SCENARIOS = [
     },
     {
         "label": "잔액 초과 이체",
+        "icon":  ":material/credit_card:",
         "desc":  "박*진 → 김*현 / 2,000,000원 (잔액 870,000원)",
         # 잔액 초과 출금은 규칙으로 차단
         "params": dict(
@@ -84,8 +89,18 @@ SCENARIOS = [
     },
 ]
 
-# ── 표시용 매핑 ──
+# ── 표시용 매핑 (화면 표시만 바꾼다 · API 요청값·DB 저장값·모델 입력값은 원본 코드 그대로) ──
 GRADE_KO    = {"NORMAL": "정상", "CAUTION": "주의", "HIGH": "고위험"}
+ACCOUNT_TYPE_KO = {"C": "개인", "M": "가맹점"}
+TX_TYPE_KO = {
+    "TRANSFER": "계좌이체",
+    "CASH_OUT": "현금 출금",
+    "PAYMENT":  "결제",
+    "CASH_IN":  "현금 입금",
+    "DEBIT":    "직불 거래",
+}
+CHANNEL_KO = {"MB": "모바일뱅킹", "IB": "인터넷뱅킹", "AT": "ATM", "TL": "영업점 창구"}
+LEVEL_KO = {"SAFE": "안전", "LOW": "낮음", "MEDIUM": "보통", "HIGH": "높음", "CRITICAL": "매우 높음"}
 
 RISK_COLOR = {
     "SAFE":     "#069985",
@@ -94,10 +109,27 @@ RISK_COLOR = {
     "HIGH":     "#e04962",
     "CRITICAL": "#b72246",
 }
+# 배지·표에 쓰는 짧은 조치명 / 결과 카드 제목
 ACTION_KO = {
     "APPROVE":         "승인",
     "ADDITIONAL_AUTH": "추가 인증",
     "HOLD":            "추가 인증",
-    "BLOCK":           "거래 차단",
-    "FREEZE":          "계좌 동결",
+    "BLOCK":           "차단",
+    "FREEZE":          "동결",
 }
+ACTION_TITLE = {
+    "APPROVE":         "승인 권고",
+    "ADDITIONAL_AUTH": "추가 인증 권고",
+    "HOLD":            "추가 인증 권고",
+    "BLOCK":           "거래 차단 권고",
+    "FREEZE":          "계좌 동결 권고",
+}
+ACTION_COLOR = {
+    "APPROVE":         RISK_COLOR["SAFE"],
+    "ADDITIONAL_AUTH": RISK_COLOR["MEDIUM"],
+    "HOLD":            RISK_COLOR["MEDIUM"],
+    "BLOCK":           RISK_COLOR["HIGH"],
+    "FREEZE":          RISK_COLOR["CRITICAL"],
+}
+
+AMOUNT_MIN, AMOUNT_MAX, AMOUNT_STEP = 1_000, 100_000_000, 10_000

@@ -9,10 +9,12 @@ sys.path.insert(0, str(root))
 from utils.session import init_session
 from components.sidebar import render_sidebar
 from pages import tab_evaluate, tab_logs, tab_stats
+from utils.ui import ICON_CSS
 
 st.set_page_config(page_title="FDS Agent · 거래 심사", layout="wide",
-                   initial_sidebar_state="expanded")
+                   initial_sidebar_state="auto")
 st.html(root / "style.css")
+st.html(f"<style>{ICON_CSS}</style>")
 init_session()
 server_ok = render_sidebar()
 st.html('<div class="heading">이상 거래 탐지<span>시뮬레이션</span></div>')

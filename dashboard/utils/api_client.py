@@ -36,16 +36,16 @@ def call_evaluate(payload: dict) -> tuple[dict | None, int, str | None]:
         return None, round((time.time() - t0) * 1000), str(e)
 
 
-def fetch_fds_logs(risk_level: str = None, limit: int = 100) -> list[dict]:
-    """서버 DB에서 FDS 심사 이력 조회."""
+def fetch_fds_logs(risk_level: str = None, limit: int = 100) -> list[dict] | None:
+    """서버 DB에서 FDS 심사 이력 조회. 조회 실패는 None(빈 기록 []과 구분)."""
     try:
         params = {"limit": limit}
         if risk_level:
             params["risk_level"] = risk_level
         r = requests.get(f"{API_BASE}/fds/logs", params=params, timeout=3)
-        return r.json() if r.status_code == 200 else []
+        return r.json() if r.status_code == 200 else None
     except Exception:
-        return []
+        return None
 
 
 def fetch_fds_stats() -> dict | None:

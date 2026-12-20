@@ -2,10 +2,19 @@
 세션 상태 관리 및 거래 전문(Payload) 생성 헬퍼
 """
 
+import re
+
 import streamlit as st
 from datetime import datetime
 from uuid import uuid4
-from .constants import ACCOUNTS
+from .constants import ACCOUNTS, SCENARIOS, AMOUNT_MIN, AMOUNT_MAX
+
+# 시나리오 파라미터 ↔ 세션 키
+_PARAM_KEYS = {
+    "sender": "sel_sender", "receiver": "sel_receiver", "tx_type": "sel_tx_type",
+    "channel": "sel_channel", "amount": "inp_amount", "cnt_1h": "inp_cnt",
+    "new_device": "new_device", "new_receiver": "new_receiver",
+}
 
 
 def init_session():
@@ -24,22 +33,65 @@ def init_session():
     for k, v in defaults.items():
         if k not in st.session_state:
             st.session_state[k] = v
+    # 금액 입력칸은 천 단위 구분 문자열을 보여 주고, 실제 값은 inp_amount(int)에 둔다.
+    if "amount_text" not in st.session_state:
+        st.session_state["amount_text"] = f"{st.session_state.inp_amount:,}"
 
 
 def clear_result():
     st.session_state.last_result = None
 
 
+def _set_amount(value: int):
+    value = min(max(int(value), AMOUNT_MIN), AMOUNT_MAX)
+    st.session_state["inp_amount"] = value
+    st.session_state["amount_text"] = f"{value:,}"
+    st.session_state["amount_error"] = None
+
+
+def parse_amount(text: str) -> tuple[int | None, str | None]:
+    """입력 문자열 → (금액, 오류). 쉼표·공백·끝의 '원'만 허용하고, 그 밖의 값은 고치지 않고 오류로 돌려준다."""
+    text = re.sub(r"[,\s]", "", text).removesuffix("원")
+    if not text:
+        return None, "금액을 입력하세요."
+    if not re.fullmatch(r"[0-9]+", text):
+        return None, "금액은 숫자로만 입력하세요. 음수·소수점·문자는 쓸 수 없습니다."
+    if not AMOUNT_MIN <= int(text) <= AMOUNT_MAX:
+        return None, f"금액은 {AMOUNT_MIN:,}원부터 {AMOUNT_MAX:,}원까지 입력할 수 있습니다."
+    return int(text), None
+
+
+def on_amount_text():
+    """입력이 끝났을 때(blur·Enter) 읽는다. 잘못된 값은 입력란에 그대로 두고 오류를 보여 주며 심사를 막는다."""
+    value, error = parse_amount(st.session_state["amount_text"])
+    if error:
+        st.session_state["amount_error"] = error
+    else:
+        _set_amount(value)
+    clear_result()
+
+
+def step_amount(delta: int):
+    _set_amount(st.session_state["inp_amount"] + delta)
+    clear_result()
+
+
 def apply_scenario(params: dict):
     clear_result()
-    st.session_state["sel_sender"]   = params["sender"]
-    st.session_state["sel_receiver"] = params["receiver"]
-    st.session_state["sel_tx_type"]  = params["tx_type"]
-    st.session_state["sel_channel"]  = params["channel"]
-    st.session_state["inp_amount"]   = params["amount"]
-    st.session_state["inp_cnt"]      = params["cnt_1h"]
-    st.session_state["new_device"]   = params["new_device"]
-    st.session_state["new_receiver"] = params["new_receiver"]
+    for param, key in _PARAM_KEYS.items():
+        if key != "inp_amount":
+            st.session_state[key] = params[param]
+    _set_amount(params["amount"])
+
+
+def active_scenario() -> int | None:
+    """현재 입력과 모든 조건이 같은 시나리오의 번호. 직접 수정해 하나라도 다르면 None."""
+    if st.session_state.get("amount_error"):  # 입력란 값이 금액과 다르다
+        return None
+    for i, sc in enumerate(SCENARIOS):
+        if all(st.session_state.get(key) == sc["params"][param] for param, key in _PARAM_KEYS.items()):
+            return i
+    return None
 
 
 def build_payload(sender_id, receiver_id, tx_type,
@@ -78,36 +130,21 @@ def build_payload(sender_id, receiver_id, tx_type,
 
 
 def add_log(payload: dict, result: dict | None, ms: int):
-    body   = payload["body"]
-    sender = ACCOUNTS.get(body["sender"]["account_id"], {})
-    recv   = ACCOUNTS.get(body["receiver"]["account_id"], {})
-
-    if result:
-        r = result["fds_result"]
-        entry = {
-            "시각":     datetime.now().strftime("%H:%M:%S"),
-            "송금인":   sender.get("name", "?"),
-            "수취인":   recv.get("name", "?"),
-            "거래유형": body["transaction_type"],
-            "금액":     body["amount"],
-            "위험등급": r.get("risk_level", "?"),
-            "조치":     r.get("action_taken", r.get("action", "?")),
-            "점수":     r.get("risk_score", 0),
-            "응답(ms)": ms,
-        }
-    else:
-        entry = {
-            "시각":     datetime.now().strftime("%H:%M:%S"),
-            "송금인":   sender.get("name", "?"),
-            "수취인":   recv.get("name", "?"),
-            "거래유형": body["transaction_type"],
-            "금액":     body["amount"],
-            "위험등급": "ERROR",
-            "조치":     "오류",
-            "점수":     None,
-            "응답(ms)": ms,
-        }
-
+    """세션 이력 한 줄. 등급·조치·거래 유형은 원본 코드로 저장하고 표시할 때만 한글로 바꾼다."""
+    body = payload["body"]
+    sid, rid = body["sender"]["account_id"], body["receiver"]["account_id"]
+    r = result["fds_result"] if result else {}
+    entry = {
+        "시각":     datetime.now().strftime("%H:%M:%S"),
+        "송금인":   f"{ACCOUNTS.get(sid, {}).get('name', '?')} ({sid[-4:]})",
+        "수취인":   f"{ACCOUNTS.get(rid, {}).get('name', '?')} ({rid[-4:]})",
+        "거래유형": body["transaction_type"],
+        "금액":     body["amount"],
+        "위험등급": r.get("risk_level", "ERROR") if result else "ERROR",
+        "조치":     r.get("action_taken", r.get("action", "오류")) if result else "오류",
+        "점수":     r.get("risk_score") if result else None,
+        "응답(ms)": ms,
+    }
     st.session_state.sim_logs.insert(0, entry)
     if len(st.session_state.sim_logs) > 50:
         st.session_state.sim_logs = st.session_state.sim_logs[:50]
